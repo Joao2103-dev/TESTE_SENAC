@@ -1,129 +1,119 @@
-# Projeto de Qualidade Educacional
+# Projeto de Qualidade de Software
 
-Este é um projeto educacional em Java usando Spring Boot e Maven para ensinar conceitos de qualidade aos alunos. O projeto implementa um sistema simples de cadastro de alunos e professores com uma interface web básica.
+Projeto educacional em Java/Spring Boot demonstrando boas práticas de **Qualidade de Software**.
 
-## Funcionalidades
-
-- Cadastro e gerenciamento de alunos
-- Cadastro e gerenciamento de professores
-- Interface web simples usando Thymeleaf e Bootstrap
-- Banco de dados MongoDB para armazenamento de documentos
-
-## Tecnologias Utilizadas
+## 🛠️ Tecnologias
 
 - Java 17
 - Spring Boot 3.2.0
-- Maven
 - Spring Data MongoDB
-- Thymeleaf
-- Bootstrap
-- Banco de Dados MongoDB
+- Thymeleaf + Bootstrap
+- JUnit 5 + Mockito (Testes)
+- JaCoCo (Cobertura de Código)
+- Checkstyle (Qualidade de Código)
+- SpotBugs (Análise Estática)
 
-## Conexão ao Banco de Dados
+## ✅ Estrutura de Testes
 
-Este projeto utiliza um banco de dados MongoDB hospedado remotamente para fins educacionais:
 ```
-mongodb://mongo:XdnCdkmKwzJiKHiryTDzdgRGOxzNQYtA@crossover.proxy.rlwy.net:24258
+src/test/
+├── entity/
+│   ├── StudentEntityTest.java       # Testes de modelo
+│   └── TeacherEntityTest.java
+├── service/
+│   ├── StudentServiceTest.java      # Testes unitários (Mockito)
+│   └── TeacherServiceTest.java
+├── controller/
+│   ├── HomeControllerTest.java      # Testes de camada web
+│   └── api/
+│       ├── StudentApiControllerTest.java  # Testes de REST API
+│       └── TeacherApiControllerTest.java
+└── EducationalQualityProjectApplicationTests.java  # Teste de contexto
 ```
 
-## Começando
+## 🚀 Como Executar
 
 ### Pré-requisitos
+- Java 17+
+- Maven 3.6+
 
-- Java 17 ou superior
-- Maven 3.6.0 ou superior
-
-### Instalação do Maven
-
-#### No Windows:
-1. Baixe o Maven do site oficial: https://maven.apache.org/download.cgi
-2. Extraia o arquivo ZIP para um diretório como `C:\apache-maven-3.9.5`
-3. Adicione a variável de ambiente `MAVEN_HOME` apontando para o diretório do Maven
-4. Adicione `%MAVEN_HOME%\bin` ao seu PATH
-5. Verifique a instalação com o comando:
-```cmd
-mvn -version
-```
-
-#### No Linux (Ubuntu/Debian):
+### Executar Aplicação
 ```bash
-sudo apt update
-sudo apt install maven
-```
-
-#### No Linux (CentOS/RHEL/Fedora):
-```bash
-sudo yum install maven
-# ou para Fedora:
-sudo dnf install maven
-```
-
-### Executando a Aplicação
-
-1. Clone o repositório
-2. Navegue até o diretório do projeto
-3. Execute a aplicação usando Maven:
-
-```bash
+# Com MongoDB local
 ./mvnw spring-boot:run
+
+# Com URI customizada
+MONGODB_URI=mongodb://seu-servidor:27017 ./mvnw spring-boot:run
 ```
 
-Ou construa e execute o JAR:
-
+### Executar Testes
 ```bash
-./mvnw clean package
-java -jar target/educational-quality-project-0.0.1-SNAPSHOT.jar
+# Todos os testes
+./mvnw test
+
+# Testes + verificação de cobertura (mínimo 70%)
+./mvnw verify
+
+# Relatório de cobertura (abre target/site/jacoco/index.html)
+./mvnw jacoco:report
+
+# Análise estática com SpotBugs
+./mvnw spotbugs:check
+
+# Verificação de estilo
+./mvnw checkstyle:check
 ```
 
-### Comandos úteis do Maven
+### Pipeline completo de qualidade
+```bash
+./mvnw clean verify
+```
 
-- Para compilar o projeto: `mvn compile`
-- Para executar os testes: `mvn test`
-- Para empacotar o projeto: `mvn package`
-- Para limpar os arquivos gerados: `mvn clean`
-- Para executar a aplicação: `mvn spring-boot:run`
+## 📊 Métricas de Qualidade
 
-### Acessando a Aplicação
+| Ferramenta | Descrição | Threshold |
+|-----------|-----------|-----------|
+| JaCoCo | Cobertura de linhas | ≥ 70% |
+| JaCoCo | Cobertura de branches | ≥ 60% |
+| Checkstyle | Padrões de código | Warnings |
+| SpotBugs | Bugs estáticos | Medium |
 
-Após iniciar a aplicação, você pode acessá-la em:
-- Página principal: http://localhost:8080
-- Página de alunos: http://localhost:8080/students
-- Página de professores: http://localhost:8080/teachers
+## 🌐 Endpoints
 
-### API Endpoints
+### Web
+- `GET /` — Página inicial
+- `GET /students` — Lista de alunos
+- `GET /teachers` — Lista de professores
 
-A aplicação também disponibiliza endpoints RESTful para integração com outras aplicações:
+### API REST
+| Método | Endpoint | Descrição |
+|--------|----------|-----------|
+| GET | `/api/students` | Listar alunos |
+| GET | `/api/students/{id}` | Buscar aluno |
+| POST | `/api/students` | Criar aluno |
+| PUT | `/api/students/{id}` | Atualizar aluno |
+| DELETE | `/api/students/{id}` | Deletar aluno |
+| GET | `/api/teachers` | Listar professores |
+| GET | `/api/teachers/{id}` | Buscar professor |
+| POST | `/api/teachers` | Criar professor |
+| PUT | `/api/teachers/{id}` | Atualizar professor |
+| DELETE | `/api/teachers/{id}` | Deletar professor |
 
-#### Estudantes
-- `GET /api/students` - Listar todos os estudantes
-- `GET /api/students/{id}` - Obter detalhes de um estudante específico
-- `POST /api/students` - Criar um novo estudante
-- `PUT /api/students/{id}` - Atualizar informações de um estudante
-- `DELETE /api/students/{id}` - Excluir um estudante
+## 📐 Arquitetura (MVC)
 
-#### Professores
-- `GET /api/teachers` - Listar todos os professores
-- `GET /api/teachers/{id}` - Obter detalhes de um professor específico
-- `POST /api/teachers` - Criar um novo professor
-- `PUT /api/teachers/{id}` - Atualizar informações de um professor
-- `DELETE /api/teachers/{id}` - Excluir um professor
+```
+Controller (Web/API)
+    ↓
+Service (Regras de Negócio)
+    ↓
+Repository (Acesso a Dados)
+    ↓
+MongoDB
+```
 
-## Estrutura do Projeto
+## 🔐 Variáveis de Ambiente
 
-- `entity/` - Entidades MongoDB para Aluno e Professor
-- `repository/` - Interfaces da camada de acesso a dados
-- `service/` - Camada de lógica de negócios
-- `controller/` - Controladores web
-- `templates/` - Templates Thymeleaf com Bootstrap
-
-## Valor Educacional
-
-Este projeto demonstra:
-- Operações CRUD básicas
-- Arquitetura MVC
-- Fundamentos do Spring Boot
-- Uso do Spring Data MongoDB
-- Injeção de dependência
-- Design de API RESTful
-- Integração com banco de dados NoSQL
-- Template frontend com Thymeleaf
+| Variável | Padrão | Descrição |
+|----------|--------|-----------|
+| `MONGODB_URI` | `mongodb://localhost:27017/educational_db` | URI do MongoDB |
+| `MONGODB_DB` | `educational_db` | Nome do banco |
