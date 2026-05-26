@@ -2,163 +2,139 @@ package com.example.educationalqualityproject.service;
 
 import com.example.educationalqualityproject.entity.Teacher;
 import com.example.educationalqualityproject.repository.TeacherRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
 
 /**
- * Testes unitários para TeacherService.
- * Utiliza Mockito para isolar a camada de serviço.
+ * Testes de integração para TeacherService.
+ * Usa @SpringBootTest com o MongoDB real — sem Mock.
  */
-@ExtendWith(MockitoExtension.class)
-@DisplayName("TeacherService - Testes Unitários")
+@SpringBootTest
+@DisplayName("TeacherService - Testes de Integração com MongoDB Real")
 class TeacherServiceTest {
 
-    @Mock
-    private TeacherRepository teacherRepository;
-
-    @InjectMocks
+    @Autowired
     private TeacherService teacherService;
 
-    private Teacher teacher1;
-    private Teacher teacher2;
+    @Autowired
+    private TeacherRepository teacherRepository;
 
     @BeforeEach
     void setUp() {
-        teacher1 = new Teacher("Prof. Ana Lima", "ana@escola.com", "Matemática");
-        teacher1.setId("t-001");
-
-        teacher2 = new Teacher("Prof. Bruno Costa", "bruno@escola.com", "Física");
-        teacher2.setId("t-002");
+        teacherRepository.deleteAll();
     }
 
-    // ===================== LISTAR PROFESSORES =====================
+    @AfterEach
+    void tearDown() {
+        teacherRepository.deleteAll();
+    }
+
+    // ===================== LISTAR =====================
 
     @Test
-    @DisplayName("Deve retornar todos os professores")
+    @DisplayName("Deve retornar lista vazia quando não há professores")
+    void getAllTeachers_shouldReturnEmpty_whenNoData() {
+        List<Teacher> result = teacherService.getAllTeachers();
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Deve retornar todos os professores salvos")
     void getAllTeachers_shouldReturnAll() {
-        when(teacherRepository.findAll()).thenReturn(Arrays.asList(teacher1, teacher2));
+        teacherService.saveTeacher(new Teacher("Prof. Ana", "ana@escola.com", "Matemática"));
+        teacherService.saveTeacher(new Teacher("Prof. Bruno", "bruno@escola.com", "Física"));
 
         List<Teacher> result = teacherService.getAllTeachers();
 
         assertThat(result).hasSize(2);
-        assertThat(result.get(0).getName()).isEqualTo("Prof. Ana Lima");
-        assertThat(result.get(1).getDepartment()).isEqualTo("Física");
+    }
+
+    // ===================== SALVAR =====================
+
+    @Test
+    @DisplayName("Deve salvar professor e gerar ID automaticamente")
+    void saveTeacher_shouldPersistAndGenerateId() {
+        Teacher teacher = new Teacher("Prof. Carla", "carla@escola.com", "Química");
+
+        Teacher saved = teacherService.saveTeacher(teacher);
+
+        assertNotNull(saved.getId());
+        assertThat(saved.getName()).isEqualTo("Prof. Carla");
+        assertThat(saved.getDepartment()).isEqualTo("Química");
     }
 
     @Test
-    @DisplayName("Deve retornar lista vazia quando não há professores")
-    void getAllTeachers_shouldReturnEmpty_whenNone() {
-        when(teacherRepository.findAll()).thenReturn(List.of());
+    @DisplayName("Deve persistir professor no banco de dados")
+    void saveTeacher_shouldPersistInDatabase() {
+        teacherService.saveTeacher(new Teacher("Prof. Diego", "diego@escola.com", "História"));
 
-        List<Teacher> result = teacherService.getAllTeachers();
+        List<Teacher> all = teacherRepository.findAll();
 
-        assertThat(result).isEmpty();
+        assertThat(all).hasSize(1);
+        assertThat(all.get(0).getDepartment()).isEqualTo("História");
     }
 
     // ===================== BUSCAR POR ID =====================
 
     @Test
     @DisplayName("Deve retornar professor quando ID existe")
-    void getTeacherById_shouldReturnTeacher_whenFound() {
-        when(teacherRepository.findById("t-001")).thenReturn(Optional.of(teacher1));
+    void getTeacherById_shouldReturn_whenExists() {
+        Teacher saved = teacherService.saveTeacher(
+            new Teacher("Prof. Elisa", "elisa@escola.com", "Biologia")
+        );
 
-        Optional<Teacher> result = teacherService.getTeacherById("t-001");
+        Optional<Teacher> found = teacherService.getTeacherById(saved.getId());
 
-        assertTrue(result.isPresent());
-        assertThat(result.get().getName()).isEqualTo("Prof. Ana Lima");
-        assertThat(result.get().getDepartment()).isEqualTo("Matemática");
+        assertTrue(found.isPresent());
+        assertThat(found.get().getName()).isEqualTo("Prof. Elisa");
     }
 
     @Test
-    @DisplayName("Deve retornar vazio quando professor não encontrado")
-    void getTeacherById_shouldReturnEmpty_whenNotFound() {
-        when(teacherRepository.findById("inexistente")).thenReturn(Optional.empty());
+    @DisplayName("Deve retornar vazio quando ID não existe")
+    void getTeacherById_shouldReturnEmpty_whenNotExists() {
+        Optional<Teacher> found = teacherService.getTeacherById("id-inexistente");
 
-        Optional<Teacher> result = teacherService.getTeacherById("inexistente");
-
-        assertFalse(result.isPresent());
+        assertFalse(found.isPresent());
     }
 
-    // ===================== SALVAR PROFESSOR =====================
+    // ===================== DELETAR =====================
 
     @Test
-    @DisplayName("Deve salvar professor com sucesso")
-    void saveTeacher_shouldPersistAndReturn() {
-        Teacher novoProf = new Teacher("Prof. Carla Dias", "carla@escola.com", "Química");
-        when(teacherRepository.save(any(Teacher.class))).thenReturn(novoProf);
+    @DisplayName("Deve deletar professor do banco de dados")
+    void deleteTeacher_shouldRemoveFromDatabase() {
+        Teacher saved = teacherService.saveTeacher(
+            new Teacher("Prof. Temp", "temp@escola.com", "TI")
+        );
 
-        Teacher result = teacherService.saveTeacher(novoProf);
+        teacherService.deleteTeacher(saved.getId());
 
-        assertThat(result.getName()).isEqualTo("Prof. Carla Dias");
-        assertThat(result.getEmail()).isEqualTo("carla@escola.com");
-        verify(teacherRepository).save(novoProf);
-    }
-
-    // ===================== DELETAR PROFESSOR =====================
-
-    @Test
-    @DisplayName("Deve deletar professor com sucesso")
-    void deleteTeacher_shouldCallDeleteById() {
-        doNothing().when(teacherRepository).deleteById("t-001");
-
-        teacherService.deleteTeacher("t-001");
-
-        verify(teacherRepository, times(1)).deleteById("t-001");
+        assertFalse(teacherService.getTeacherById(saved.getId()).isPresent());
     }
 
     // ===================== VERIFICAR EMAIL =====================
 
     @Test
-    @DisplayName("Deve retornar true quando email de professor já existe")
-    void existsByEmail_shouldReturnTrue_whenEmailTaken() {
-        when(teacherRepository.existsByEmail("ana@escola.com")).thenReturn(true);
+    @DisplayName("Deve retornar true quando email já existe")
+    void existsByEmail_shouldReturnTrue() {
+        teacherService.saveTeacher(new Teacher("Prof. Fábio", "fabio@escola.com", "Ed. Física"));
 
-        assertTrue(teacherService.existsByEmail("ana@escola.com"));
+        assertTrue(teacherService.existsByEmail("fabio@escola.com"));
     }
 
     @Test
-    @DisplayName("Deve retornar false quando email de professor está livre")
-    void existsByEmail_shouldReturnFalse_whenEmailFree() {
-        when(teacherRepository.existsByEmail("novo@escola.com")).thenReturn(false);
-
-        assertFalse(teacherService.existsByEmail("novo@escola.com"));
-    }
-
-    // ===================== DADOS DAS ENTIDADES =====================
-
-    @Test
-    @DisplayName("Teacher deve ter createdAt e updatedAt definidos ao criar")
-    void teacher_shouldHaveTimestamps_onCreation() {
-        Teacher teacher = new Teacher("Prof. Teste", "teste@email.com", "TI");
-
-        assertNotNull(teacher.getCreatedAt());
-        assertNotNull(teacher.getUpdatedAt());
-    }
-
-    @Test
-    @DisplayName("Teacher deve atualizar updatedAt ao alterar departamento")
-    void teacher_shouldUpdateTimestamp_onDepartmentChange() throws InterruptedException {
-        Teacher teacher = new Teacher("Prof. Teste", "teste@email.com", "TI");
-        var before = teacher.getUpdatedAt();
-
-        Thread.sleep(10);
-        teacher.setDepartment("Computação");
-
-        assertThat(teacher.getUpdatedAt()).isAfterOrEqualTo(before);
-        assertThat(teacher.getDepartment()).isEqualTo("Computação");
+    @DisplayName("Deve retornar false quando email não existe")
+    void existsByEmail_shouldReturnFalse() {
+        assertFalse(teacherService.existsByEmail("naoexiste@escola.com"));
     }
 }

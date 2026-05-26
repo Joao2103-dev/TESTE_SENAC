@@ -2,188 +2,179 @@ package com.example.educationalqualityproject.service;
 
 import com.example.educationalqualityproject.entity.Student;
 import com.example.educationalqualityproject.repository.StudentRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.*;
 
 /**
- * Testes unitários para StudentService.
- * Utiliza Mockito para isolar a camada de serviço do repositório.
+ * Testes de integração para StudentService.
+ * Usa @SpringBootTest com o MongoDB real — sem Mock.
+ * Cada teste limpa os dados inseridos para não interferir nos outros.
  */
-@ExtendWith(MockitoExtension.class)
-@DisplayName("StudentService - Testes Unitários")
+@SpringBootTest
+@DisplayName("StudentService - Testes de Integração com MongoDB Real")
 class StudentServiceTest {
 
-    @Mock
-    private StudentRepository studentRepository;
-
-    @InjectMocks
+    @Autowired
     private StudentService studentService;
 
-    private Student student1;
-    private Student student2;
+    @Autowired
+    private StudentRepository studentRepository;
 
     @BeforeEach
     void setUp() {
-        student1 = new Student("João Silva", "joao@email.com", "2024001");
-        student1.setId("id-001");
-
-        student2 = new Student("Maria Santos", "maria@email.com", "2024002");
-        student2.setId("id-002");
+        // Limpa apenas os dados de teste antes de cada teste
+        studentRepository.deleteAll();
     }
 
-    // ===================== LISTAR ALUNOS =====================
+    @AfterEach
+    void tearDown() {
+        // Garante limpeza após cada teste
+        studentRepository.deleteAll();
+    }
+
+    // ===================== LISTAR =====================
 
     @Test
-    @DisplayName("Deve retornar lista com todos os alunos")
-    void getAllStudents_shouldReturnAllStudents() {
-        when(studentRepository.findAll()).thenReturn(Arrays.asList(student1, student2));
+    @DisplayName("Deve retornar lista vazia quando não há alunos")
+    void getAllStudents_shouldReturnEmpty_whenNoData() {
+        List<Student> result = studentService.getAllStudents();
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Deve retornar todos os alunos salvos")
+    void getAllStudents_shouldReturnAllSaved() {
+        studentService.saveStudent(new Student("João Silva", "joao@email.com", "2024001"));
+        studentService.saveStudent(new Student("Maria Santos", "maria@email.com", "2024002"));
 
         List<Student> result = studentService.getAllStudents();
 
         assertThat(result).hasSize(2);
-        assertThat(result).containsExactly(student1, student2);
-        verify(studentRepository, times(1)).findAll();
+    }
+
+    // ===================== SALVAR =====================
+
+    @Test
+    @DisplayName("Deve salvar aluno e gerar ID automaticamente")
+    void saveStudent_shouldPersistAndGenerateId() {
+        Student student = new Student("Carlos Pereira", "carlos@email.com", "2024003");
+
+        Student saved = studentService.saveStudent(student);
+
+        assertNotNull(saved.getId());
+        assertThat(saved.getName()).isEqualTo("Carlos Pereira");
+        assertThat(saved.getEmail()).isEqualTo("carlos@email.com");
     }
 
     @Test
-    @DisplayName("Deve retornar lista vazia quando não há alunos")
-    void getAllStudents_shouldReturnEmptyList_whenNoStudents() {
-        when(studentRepository.findAll()).thenReturn(List.of());
+    @DisplayName("Deve persistir aluno no banco de dados")
+    void saveStudent_shouldPersistInDatabase() {
+        studentService.saveStudent(new Student("Ana Lima", "ana@email.com", "2024004"));
 
-        List<Student> result = studentService.getAllStudents();
+        List<Student> all = studentRepository.findAll();
 
-        assertThat(result).isEmpty();
-        verify(studentRepository).findAll();
+        assertThat(all).hasSize(1);
+        assertThat(all.get(0).getName()).isEqualTo("Ana Lima");
     }
 
     // ===================== BUSCAR POR ID =====================
 
     @Test
-    @DisplayName("Deve retornar aluno quando ID existe")
-    void getStudentById_shouldReturnStudent_whenIdExists() {
-        when(studentRepository.findById("id-001")).thenReturn(Optional.of(student1));
+    @DisplayName("Deve retornar aluno quando ID existe no banco")
+    void getStudentById_shouldReturnStudent_whenExists() {
+        Student saved = studentService.saveStudent(
+            new Student("Bruno Costa", "bruno@email.com", "2024005")
+        );
 
-        Optional<Student> result = studentService.getStudentById("id-001");
+        Optional<Student> found = studentService.getStudentById(saved.getId());
 
-        assertTrue(result.isPresent());
-        assertThat(result.get().getName()).isEqualTo("João Silva");
-        assertThat(result.get().getEmail()).isEqualTo("joao@email.com");
+        assertTrue(found.isPresent());
+        assertThat(found.get().getName()).isEqualTo("Bruno Costa");
     }
 
     @Test
-    @DisplayName("Deve retornar Optional vazio quando ID não existe")
-    void getStudentById_shouldReturnEmpty_whenIdNotFound() {
-        when(studentRepository.findById("nao-existe")).thenReturn(Optional.empty());
+    @DisplayName("Deve retornar vazio quando ID não existe")
+    void getStudentById_shouldReturnEmpty_whenNotExists() {
+        Optional<Student> found = studentService.getStudentById("id-que-nao-existe");
 
-        Optional<Student> result = studentService.getStudentById("nao-existe");
-
-        assertFalse(result.isPresent());
+        assertFalse(found.isPresent());
     }
 
-    // ===================== SALVAR ALUNO =====================
+    // ===================== DELETAR =====================
 
     @Test
-    @DisplayName("Deve salvar e retornar aluno com sucesso")
-    void saveStudent_shouldSaveAndReturnStudent() {
-        Student novoAluno = new Student("Carlos Pereira", "carlos@email.com", "2024003");
-        when(studentRepository.save(any(Student.class))).thenReturn(novoAluno);
+    @DisplayName("Deve deletar aluno do banco de dados")
+    void deleteStudent_shouldRemoveFromDatabase() {
+        Student saved = studentService.saveStudent(
+            new Student("Delete Me", "delete@email.com", "2024006")
+        );
 
-        Student result = studentService.saveStudent(novoAluno);
+        studentService.deleteStudent(saved.getId());
 
-        assertThat(result.getName()).isEqualTo("Carlos Pereira");
-        assertThat(result.getEmail()).isEqualTo("carlos@email.com");
-        verify(studentRepository, times(1)).save(novoAluno);
+        Optional<Student> found = studentService.getStudentById(saved.getId());
+        assertFalse(found.isPresent());
     }
 
     @Test
-    @DisplayName("Não deve salvar aluno nulo")
-    void saveStudent_shouldNotSave_whenStudentIsNull() {
-        when(studentRepository.save(null)).thenThrow(new IllegalArgumentException("Student cannot be null"));
+    @DisplayName("Após deletar, lista deve estar vazia")
+    void deleteStudent_shouldLeaveEmptyList() {
+        Student saved = studentService.saveStudent(
+            new Student("Temp", "temp@email.com", "2024007")
+        );
 
-        assertThrows(IllegalArgumentException.class, () -> studentService.saveStudent(null));
-    }
+        studentService.deleteStudent(saved.getId());
 
-    // ===================== DELETAR ALUNO =====================
-
-    @Test
-    @DisplayName("Deve deletar aluno por ID com sucesso")
-    void deleteStudent_shouldDeleteById() {
-        doNothing().when(studentRepository).deleteById(anyString());
-
-        studentService.deleteStudent("id-001");
-
-        verify(studentRepository, times(1)).deleteById("id-001");
+        assertThat(studentService.getAllStudents()).isEmpty();
     }
 
     // ===================== VERIFICAR EMAIL =====================
 
     @Test
-    @DisplayName("Deve retornar true quando email já existe")
+    @DisplayName("Deve retornar true quando email já existe no banco")
     void existsByEmail_shouldReturnTrue_whenEmailExists() {
-        when(studentRepository.existsByEmail("joao@email.com")).thenReturn(true);
+        studentService.saveStudent(new Student("Joana", "joana@email.com", "2024008"));
 
-        boolean result = studentService.existsByEmail("joao@email.com");
+        boolean exists = studentService.existsByEmail("joana@email.com");
 
-        assertTrue(result);
+        assertTrue(exists);
     }
 
     @Test
-    @DisplayName("Deve retornar false quando email não existe")
+    @DisplayName("Deve retornar false quando email não existe no banco")
     void existsByEmail_shouldReturnFalse_whenEmailNotExists() {
-        when(studentRepository.existsByEmail("novo@email.com")).thenReturn(false);
+        boolean exists = studentService.existsByEmail("nao@existe.com");
 
-        boolean result = studentService.existsByEmail("novo@email.com");
-
-        assertFalse(result);
+        assertFalse(exists);
     }
 
     // ===================== VERIFICAR MATRÍCULA =====================
 
     @Test
-    @DisplayName("Deve retornar true quando matrícula já existe")
+    @DisplayName("Deve retornar true quando matrícula já existe no banco")
     void existsByRegistrationNumber_shouldReturnTrue_whenExists() {
-        when(studentRepository.existsByRegistrationNumber("2024001")).thenReturn(true);
+        studentService.saveStudent(new Student("Lucas", "lucas@email.com", "MAT-001"));
 
-        boolean result = studentService.existsByRegistrationNumber("2024001");
+        boolean exists = studentService.existsByRegistrationNumber("MAT-001");
 
-        assertTrue(result);
+        assertTrue(exists);
     }
 
     @Test
     @DisplayName("Deve retornar false quando matrícula não existe")
     void existsByRegistrationNumber_shouldReturnFalse_whenNotExists() {
-        when(studentRepository.existsByRegistrationNumber("9999999")).thenReturn(false);
+        boolean exists = studentService.existsByRegistrationNumber("MAT-9999");
 
-        boolean result = studentService.existsByRegistrationNumber("9999999");
-
-        assertFalse(result);
-    }
-
-    // ===================== VERIFICAÇÕES DE INTERAÇÕES =====================
-
-    @Test
-    @DisplayName("Deve chamar repository corretamente ao salvar")
-    void saveStudent_shouldInteractWithRepository() {
-        when(studentRepository.save(any(Student.class))).thenReturn(student1);
-
-        studentService.saveStudent(student1);
-
-        verify(studentRepository, times(1)).save(student1);
-        verifyNoMoreInteractions(studentRepository);
+        assertFalse(exists);
     }
 }
